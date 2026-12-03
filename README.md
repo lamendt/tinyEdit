@@ -1,2 +1,4 @@
-Template to build tiny linux executables. Uses a shell dropper with lzma. main.c includes essential syscalls, and start() acts as main().
-Requires NASM to build header.
+tiny nano-like text editor <1KiB. Uses a shell dropper to extract
+Features:
+- Arrow key movement
+- Alternate screen buffer

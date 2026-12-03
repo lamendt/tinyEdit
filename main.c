@@ -14,7 +14,6 @@ static long ioctl(int op, void* p);
 static void render();
 static void prints(char* str);
 static void exit();
-static void getTermSize();
 static void printn(int num);
 static void rawToggle();
 static void cursL();
@@ -31,8 +30,8 @@ char inbuf[INPUT_BUF];
 char *arg;
 short curX = 1, curY = 1;
 char buf[BUF_SIZE];
-int bufI = 5;
-int topI = 5;
+int bufI = 0;
+int topI = 0;
 int size;
 short lineLens[MAX_LINES];
 int file;
@@ -52,7 +51,7 @@ void _start(void) {
 
     __attribute__((noreturn))
 void main(void) {
-    prints("\x1b[?1049h\x1b[2J\x1b[H"); //go to alternate buffer, clear screen, and put cursor top left
+    prints("\x1b[?1049h"); //go to alternate buffer
     file = open(arg);
     read(buf, BUF_SIZE, file);
     size = seek(0, 2);
@@ -64,19 +63,21 @@ void main(void) {
         short x = curX;
         short y = curY;
         int top = topI;
-        if(strcmp("\x1b[D", inbuf)) {
-            cursL();
-        }
-        else if(strcmp("\x1b[C", inbuf)) {
-            cursR();
-        }
-        else if(strcmp("\x1b[A", inbuf)) {
-            while (bufI != 0 && curY == y && top == topI)
+        if (inbuf[0] == '\x1b') {
+            if(inbuf[2] == 'D') {
                 cursL();
-        }
-        else if(strcmp("\x1b[B", inbuf)) {
-            while (bufI != size && curY == y && top == topI)
+            }
+            else if(inbuf[2] == 'C') {
                 cursR();
+            }
+            else if(inbuf[2] == 'A') {
+                while (bufI != 0 && curY == y && top == topI)
+                    cursL();
+            }
+            else if(inbuf[2]) {
+                while (bufI != size && curY == y && top == topI)
+                    cursR();
+            }
         }
         else if(inbuf[0] == '\x13') {
             seek(0, 0);
@@ -85,14 +86,14 @@ void main(void) {
         }
         else if(inbuf[0] == '\x7f') {
             cursL();
-            size--;
+            if (size > 0) size--;
             for (int i = bufI; i < size; i++) {
                 buf[i] = buf[i + 1];
             }
             buf[size] = '\0';
             render();
         }
-        else if (inbuf[0] > 0x20) {
+        else if (inbuf[0] >= ' ' || inbuf[0] == '\n' || inbuf[0] == '\t') {
             size++;
             for (int i = size; i > bufI; i--) {
                 buf[i] = buf[i - 1];
@@ -121,10 +122,6 @@ void prints(char* str) {
 }
 
 void printn(int num) {
-    if (num < 0) {
-        prints("-");
-        num = -num;
-    }
     char i = 11;
     char str[12];
     do {
@@ -142,14 +139,6 @@ void rawToggle() {
     ioctl(TCSETS,termios);
 }
 
-void getTermSize() {
-    ioctl(TERMSIZE,ws);
-}
-
-/*void moveCurs(char dir) {
-    if ((dir == 1 && bufI == size) || (dir == -1 && bufI)) 
-}*/
-
 void cursL() {
     if (bufI != 0) {
         if (curX != 1) {
@@ -157,11 +146,11 @@ void cursL() {
         }
         else {
             if (curY == 1) {
-                char* c = &buf[bufI - 1];
-                do {
+                char* c = &buf[bufI - 2];
+                while (c >= buf && *c != '\n'){
                     c--;
-                } while (*c != '\n' && c >= buf);
-                topI -= (&buf[bufI] - c) - 1; //% ws[1] - 1;
+                };
+                topI = c - buf + 1;
                 render();
             }
             else {
@@ -176,7 +165,7 @@ void cursL() {
 
 void cursR() {
     if (bufI != size) {
-        if (curX != lineLens[curY]) {
+        if (curX < lineLens[curY]) {
             curX++;
         }
         else {
@@ -194,37 +183,30 @@ void cursR() {
 }
 
 void render() {
-    getTermSize();
+    ioctl(TERMSIZE,ws);
     prints("\x1b[2J\x1b[H");
     short y = 1;
     char *c = &buf[topI];
     while (y <= ws[0] && *c != '\0') {
         short x = 1;
-        while (x < ws[1] && *c != '\0') {
-            if (*c == '\n') {
+        while (*c != '\0') {
+            char b = 0;
+            if (*c == '\n' || x >= ws[1]) {
                 if (y >= ws[0]) {
                     break;
                 }
-                write(c,1,1);
-                c++;
-                break;
+                b = 1;
+            } else {
+                x++;
             }
-            write(c,1,1);
-            x++;
+            if (*c == '\t') prints(" ");
+            else write(c,1,1);
             c++;
+            if(b) break;
         };
         lineLens[y] = x;
         y++;
     }
-}
-
-char strcmp(char* str1, char* str2) {
-    short i = 0;
-    while (str1[i] == str2[i] && str1[i] != '\0') {
-        i++;
-    }
-    if (str1[i] == '\0') return 1;
-    return 0;
 }
 
 void setCurs() {
