@@ -74,7 +74,7 @@ void main(void) {
                 while (bufI != 0 && curY == y && top == topI)
                     cursL();
             }
-            else if(inbuf[2]) {
+            else {
                 while (bufI != size && curY == y && top == topI)
                     cursR();
             }
@@ -149,15 +149,15 @@ void cursL() {
                 char* c = &buf[bufI - 2];
                 while (c >= buf && *c != '\n'){
                     c--;
-                };
+                }
                 topI = c - buf + 1;
                 render();
+                bufI = topI + lineLens[curY];
             }
             else {
                 curY--;
             }
             curX = lineLens[curY];
-            
         }
         bufI--;
     }
@@ -189,21 +189,21 @@ void render() {
     char *c = &buf[topI];
     while (y <= ws[0] && *c != '\0') {
         short x = 1;
-        while (*c != '\0') {
-            char b = 0;
-            if (*c == '\n' || x >= ws[1]) {
-                if (y >= ws[0]) {
-                    break;
-                }
-                b = 1;
-            } else {
-                x++;
+        while (*c != 0) {
+            if (*c == '\n') {
+                if (y < ws[0])
+                    prints("\n");
+                c++;
+                break;
             }
-            if (*c == '\t') prints(" ");
-            else write(c,1,1);
-            c++;
-            if(b) break;
-        };
+            if (x >= ws[1] - 1) {
+                write(c++,1,1);
+                prints("\n");
+                break;
+            }
+            write(c++,1,1);
+            x++;
+        }
         lineLens[y] = x;
         y++;
     }
