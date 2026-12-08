@@ -192,7 +192,7 @@ void render() {
             c++;
             if (*(c - 1) == '\n') break;
             if (x >= ws[1] - 1) {
-                prints("\n");
+                if (y < ws[0]) prints("\n");
                 break;
             }
             x++;

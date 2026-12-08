@@ -6,3 +6,7 @@ Features:
 - Alternate screen buffer
 
 Usage: tinyEdit path/to/file
+
+save: ctrl+s
+
+quit: ctrl+q
