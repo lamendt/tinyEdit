@@ -5,6 +5,10 @@ Features:
 - Arrow key movement
 - Alternate screen buffer
 
+Note:
+- Doesn't really work on large terminal sizes
+- Doesn't properly support changing terminal size mid-execution, can cause desync
+
 Usage: tinyEdit path/to/file
 
 save: ctrl+s
