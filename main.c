@@ -63,28 +63,31 @@ void main(void) {
         short x = curX;
         short y = curY;
         int top = topI;
-        if (inbuf[0] == '\x1b') {
-            if(inbuf[2] == 'D') {
+        switch (inbuf[0]) {
+        case '\x1b':
+            switch (inbuf[2]) {
+            case 'D':
                 cursL();
-            }
-            else if(inbuf[2] == 'C') {
+                break;
+            case 'C':
                 cursR();
-            }
-            else if(inbuf[2] == 'A') {
+                break;
+            case 'A':
                 while (bufI != 0 && curY == y && top == topI)
                     cursL();
-            }
-            else {
+                break;
+            default:
                 while (bufI != size && curY == y && top == topI)
                     cursR();
+                break;
             }
-        }
-        else if(inbuf[0] == '\x13') {
+            break;
+        case '\x13':
             seek(0, 0);
             write(buf,size,file);
             truncate();
-        }
-        else if(inbuf[0] == '\x7f') {
+            break;
+        case '\x7f':
             cursL();
             if (size > 0) size--;
             for (int i = bufI; i < size; i++) {
@@ -92,15 +95,17 @@ void main(void) {
             }
             buf[size] = '\0';
             render();
-        }
-        else if (inbuf[0] >= ' ' || inbuf[0] == '\n' || inbuf[0] == '\t') {
-            size++;
-            for (int i = size; i > bufI; i--) {
-                buf[i] = buf[i - 1];
-            }
-            buf[bufI] = inbuf[0];
-            render();
-            cursR();
+            break;
+        default:
+            if (inbuf[0] == '\n' || inbuf[0] == '\t' || inbuf[0] > ' ')
+                size++;
+                for (int i = size; i > bufI; i--) {
+                    buf[i] = buf[i - 1];
+                }
+                buf[bufI] = inbuf[0];
+                render();
+                cursR();
+            
         }
     }
 
@@ -122,13 +127,13 @@ void prints(char* str) {
 }
 
 void printn(int num) {
-    char i = 11;
-    char str[12];
+    char i = 4;
+    char str[5];
     do {
         str[i--] = num % 10 + '0';
         num /= 10;
     } while (num);
-    write(str + i + 1, 11 - i, 1);
+    write(str + i + 1, 4 - i, 1);
     return;
 }
 
@@ -140,46 +145,44 @@ void rawToggle() {
 }
 
 void cursL() {
-    if (bufI != 0) {
-        if (curX != 1) {
-            curX--;
+    if (bufI == 0) return;
+    if (curX != 1) {
+        curX--;
+    }
+    else {
+        if (curY == 1) {
+            char* c = &buf[bufI - 2];
+            while (c >= buf && *c != '\n'){
+                c--;
+            }
+            topI = c - buf + 1;
+            render();
+            bufI = topI + lineLens[curY];
         }
         else {
-            if (curY == 1) {
-                char* c = &buf[bufI - 2];
-                while (c >= buf && *c != '\n'){
-                    c--;
-                }
-                topI = c - buf + 1;
-                render();
-                bufI = topI + lineLens[curY];
-            }
-            else {
-                curY--;
-            }
-            curX = lineLens[curY];
+            curY--;
         }
-        bufI--;
+        curX = lineLens[curY];
     }
+    bufI--;
 }
 
 void cursR() {
-    if (bufI != size) {
-        if (curX < lineLens[curY]) {
-            curX++;
+    if (bufI == size) return;
+    if (curX < lineLens[curY]) {
+        curX++;
+    }
+    else {
+        if (curY == ws[0]) {
+            topI += lineLens[1];
+            render();
         }
         else {
-            if (curY == ws[0]) {
-                topI += lineLens[1];
-                render();
-            }
-            else {
-                curY++;
-            }
-            curX = 1;
+            curY++;
         }
-        bufI++;
+        curX = 1;
     }
+    bufI++;
 }
 
 void render() {
@@ -189,19 +192,15 @@ void render() {
     char *c = &buf[topI];
     while (y <= ws[0] && *c != '\0') {
         short x = 1;
-        while (*c != 0) {
-            if (*c == '\n') {
-                if (y < ws[0])
-                    prints("\n");
-                c++;
-                break;
-            }
+        while (*c != '\0') {
+            if (*c == '\t') prints(" ");
+            else if (!(*c == '\n' && y >= ws[0])) write(c,1,1);
+            c++;
+            if (*(c - 1) == '\n') break;
             if (x >= ws[1] - 1) {
-                write(c++,1,1);
                 prints("\n");
                 break;
             }
-            write(c++,1,1);
             x++;
         }
         lineLens[y] = x;
