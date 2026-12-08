@@ -28,12 +28,12 @@ static void setCurs();
 
 char inbuf[INPUT_BUF];
 char *arg;
-short curX = 1, curY = 1;
+int curX = 1, curY = 1;
 char buf[BUF_SIZE];
 int bufI = 0;
 int topI = 0;
 int size;
-short lineLens[MAX_LINES];
+int lineLens[MAX_LINES];
 int file;
 unsigned int termios[15];
 unsigned short ws[4];
@@ -52,16 +52,16 @@ void _start(void) {
     __attribute__((noreturn))
 void main(void) {
     prints("\x1b[?1049h"); //go to alternate buffer
+    rawToggle();
     file = open(arg);
     read(buf, BUF_SIZE, file);
     size = seek(0, 2);
-    rawToggle();
     render();
     while (inbuf[0] != '\x11') {
         setCurs();
         read(inbuf,INPUT_BUF,0);
-        short x = curX;
-        short y = curY;
+        int x = curX;
+        int y = curY;
         int top = topI;
         switch (inbuf[0]) {
         case '\x1b':
@@ -79,7 +79,6 @@ void main(void) {
             default:
                 while (bufI != size && curY == y && top == topI)
                     cursR();
-                break;
             }
             break;
         case '\x13':
@@ -97,15 +96,13 @@ void main(void) {
             render();
             break;
         default:
-            if (inbuf[0] == '\n' || inbuf[0] == '\t' || inbuf[0] > ' ')
-                size++;
-                for (int i = size; i > bufI; i--) {
-                    buf[i] = buf[i - 1];
-                }
-                buf[bufI] = inbuf[0];
-                render();
-                cursR();
-            
+            size++;
+            for (int i = size; i > bufI; i--) {
+                buf[i] = buf[i - 1];
+            }
+            buf[bufI] = inbuf[0];
+            render();
+            cursR();
         }
     }
 
@@ -115,15 +112,10 @@ void main(void) {
     __builtin_unreachable();
 }
 
-void putc(char c) {
-
-}
-
 void prints(char* str) {
     char len = 0;
     for (; str[len] != '\0'; len++);
     write(str, len, 1);
-    return;
 }
 
 void printn(int num) {
@@ -187,14 +179,16 @@ void cursR() {
 
 void render() {
     ioctl(TERMSIZE,ws);
-    prints("\x1b[2J\x1b[H");
-    short y = 1;
-    char *c = &buf[topI];
+    prints("\x1b[2J\x1b[H"); //clear and go top left
+    int y = 1;
+    char *c = buf + topI;
     while (y <= ws[0] && *c != '\0') {
-        short x = 1;
+        int x = 1;
         while (*c != '\0') {
-            if (*c == '\t') prints(" ");
-            else if (!(*c == '\n' && y >= ws[0])) write(c,1,1);
+            if (!(*c == '\n' && y >= ws[0])) {              //don't print nl if last row
+                if (*c >= ' ' || *c == '\n') write(c,1,1);
+                else prints(" ");                           //print space if non-printable char
+            }
             c++;
             if (*(c - 1) == '\n') break;
             if (x >= ws[1] - 1) {
